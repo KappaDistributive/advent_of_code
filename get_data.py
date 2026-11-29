@@ -19,7 +19,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     data_path = Path(data_root) / str(args.year) / f"input_{args.day:02}.txt"
-    data_path.parent.mkdir(parents=True)
+    data_path.parent.mkdir(parents=True, exist_ok=True)
 
     if data_path.exists():
         print(f"Data already exists at {data_path}")
