@@ -1,73 +1,61 @@
+from collections import Counter
+from collections.abc import Iterator
 from pathlib import Path
 
 OFFSETS: tuple[tuple[int, int], ...] = ((0, -1), (1, 0), (0, 1), (-1, 0))
+SIZE = 5
+
+Bug = tuple[int, int, int]  # (level, x, y)
 
 
-def count(map: list[list[str]], x: int, y: int, symbol: str) -> int:
-    result = 0
+def parse(lines: list[str]) -> set[Bug]:
+    return {
+        (0, x, y)
+        for y, line in enumerate(lines)
+        for x, symbol in enumerate(line)
+        if symbol == "#"
+    }
+
+
+def neighbours(level: int, x: int, y: int) -> Iterator[Bug]:
     for o_x, o_y in OFFSETS:
-        if x + o_x < 0 or x + o_x >= len(map[0]):
-            continue
-        if y + o_y < 0 or y + o_y >= len(map):
-            continue
-        if map[y + o_y][x + o_x] == symbol:
-            result += 1
-    return result
+        n_x, n_y = x + o_x, y + o_y
+        if 0 <= n_x < SIZE and 0 <= n_y < SIZE:
+            yield level, n_x, n_y
 
 
-def step(map: list[list[str]]) -> list[list[str]]:
-    result: list[list[str]] = [[]]
-    for y in range(len(map)):
-        for x in range(len(map[0])):
-            curr = map[y][x]
-            if curr == "#":
-                if count(map, x, y, "#") == 1:
-                    result[-1].append("#")
-                else:
-                    result[-1].append(".")
-            else:
-                assert curr == "."
-                if count(map, x, y, "#") in (1, 2):
-                    result[-1].append("#")
-                else:
-                    result[-1].append(".")
-        if y + 1 < len(map):
-            result.append([])
-    return result
+def step(bugs: set[Bug]) -> set[Bug]:
+    counts = Counter(n for bug in bugs for n in neighbours(*bug))
+    return {
+        cell
+        for cell, n in counts.items()
+        if n == 1 or (n == 2 and cell not in bugs)
+    }
 
 
-def biodiversity(map: list[list[str]]) -> int:
-    result = 0
-    factor = 1
-    for y in range(len(map)):
-        for x in range(len(map[0])):
-            if map[y][x] == "#":
-                result += factor
-            factor *= 2
-    return result
+def biodiversity(bugs: set[Bug]) -> int:
+    return sum(2 ** (y * SIZE + x) for _, x, y in bugs)
 
 
-def part_one(map: list[list[str]]) -> int:
-    history = [map]
+def part_one(bugs: set[Bug]) -> int:
+    history = [bugs]
     while True:
-        next_map = step(map)
-        if next_map in history:
+        next_bugs = step(bugs)
+        if next_bugs in history:
             break
-        history.append(next_map)
-        map = next_map
-    return biodiversity(next_map)
+        history.append(next_bugs)
+        bugs = next_bugs
+    return biodiversity(next_bugs)
 
 
-def part_two(map: list[list[str]]) -> int:
+def part_two(bugs: set[Bug]) -> int:
     return -1
 
 
 if __name__ == "__main__":
     path = Path(__file__).parent.parent.parent / "data/2019/input_24.txt"
-    data = []
     with open(path, "r") as f:
-        while x := f.readline():
-            data.append(list(x.strip()))
+        data = parse([line.strip() for line in f])
 
     print(f"Part One: {part_one(data)}")
     print(f"Part Two: {part_two(data)}")
