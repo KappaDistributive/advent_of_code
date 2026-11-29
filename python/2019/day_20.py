@@ -3,6 +3,9 @@ from pathlib import Path
 
 Point = tuple[int, int]
 
+# (position, recursion level)
+State = tuple[Point, int]
+
 OFFSETS: list[Point] = [(0, -1), (1, 0), (0, 1), (-1, 0)]
 
 
@@ -54,27 +57,41 @@ class Map:
             return " "
         return self.data[pos[1]][pos[0]]
 
-    def neighbors(self, pos: Point) -> list[Point]:
-        result: list[Point] = []
+    def is_outer(self, pos: Point) -> bool:
         x, y = pos
+        return x == 2 or y == 2 or x == self.width - 3 or y == self.height - 3
+
+    def neighbors(self, state: State, recursive: bool = False) -> list[State]:
+        result: list[State] = []
+        (x, y), level = state
         for o_x, o_y in OFFSETS:
             if self.at((x + o_x, y + o_y)) == ".":
-                result.append((x + o_x, y + o_y))
+                result.append(((x + o_x, y + o_y), level))
         for _, s, d in self.portals:
-            if s == (x, y):
-                result.append(d)
-            if d == (x, y):
-                result.append(s)
+            for here, there in ((s, d), (d, s)):
+                if here != (x, y):
+                    continue
+                if not recursive:
+                    result.append((there, level))
+                elif not self.is_outer(here):
+                    if level < len(self.portals):
+                        result.append((there, level + 1))
+                elif level > 0:
+                    result.append((there, level - 1))
         return result
 
-    def dijkstra(self, start: Point) -> dict[Point, int]:
+    def dijkstra(
+        self, start: State, target: State | None = None, recursive: bool = False
+    ) -> dict[State, int]:
         dist = {start: 0}
         pq = [(0, start)]
         while pq:
             d, u = heapq.heappop(pq)
             if d > dist[u]:
                 continue
-            for v in self.neighbors(u):
+            if u == target:
+                break
+            for v in self.neighbors(u, recursive):
                 nd = d + 1
                 if nd < dist.get(v, 1e100):
                     dist[v] = nd
@@ -83,11 +100,13 @@ class Map:
 
 
 def part_one(map: Map) -> int:
-    return map.dijkstra(map.start)[map.destination]
+    start, destination = (map.start, 0), (map.destination, 0)
+    return map.dijkstra(start, destination)[destination]
 
 
-def part_two() -> str:
-    return "2"
+def part_two(map: Map) -> int:
+    start, destination = (map.start, 0), (map.destination, 0)
+    return map.dijkstra(start, destination, recursive=True)[destination]
 
 
 if __name__ == "__main__":
@@ -97,4 +116,4 @@ if __name__ == "__main__":
     map = Map(data)
 
     print(f"Part One: {part_one(map)}")
-    print(f"Part Two: {part_two()}")
+    print(f"Part Two: {part_two(map)}")
