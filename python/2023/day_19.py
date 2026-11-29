@@ -126,8 +126,53 @@ def part_one(workflows: dict[str, Workflow], parts: list[Part]) -> int:
     return result
 
 
-def part_two(data: str) -> int:
-    return 0
+Interval = tuple[int, int]  # inclusive bounds
+Ranges = dict[str, Interval]
+
+
+def split(compare: Compare, ranges: Ranges) -> tuple[Ranges | None, Ranges | None]:
+    """Split ranges into the part matching the comparison and the remainder."""
+    if compare.trivial:
+        return ranges, None
+    lo, hi = ranges[compare.variable]
+    if compare.greater:
+        matching = (max(lo, compare.value + 1), hi)
+        rest = (lo, min(hi, compare.value))
+    else:
+        matching = (lo, min(hi, compare.value - 1))
+        rest = (max(lo, compare.value), hi)
+    match_ranges = (
+        {**ranges, compare.variable: matching} if matching[0] <= matching[1] else None
+    )
+    rest_ranges = {**ranges, compare.variable: rest} if rest[0] <= rest[1] else None
+    return match_ranges, rest_ranges
+
+
+def combinations(ranges: Ranges) -> int:
+    result: int = 1
+    for lo, hi in ranges.values():
+        result *= hi - lo + 1
+    return result
+
+
+def count(ranges: Ranges, workflows: dict[str, Workflow], label: str = "in") -> int:
+    if label == "A":
+        return combinations(ranges)
+    if label == "R":
+        return 0
+    result: int = 0
+    remaining: Ranges | None = ranges
+    for c, l in workflows[label]:
+        if remaining is None:
+            break
+        matching, remaining = split(c, remaining)
+        if matching is not None:
+            result += count(matching, workflows, l)
+    return result
+
+
+def part_two(workflows: dict[str, Workflow]) -> int:
+    return count({key: (1, 4000) for key in "xmas"}, workflows)
 
 
 if __name__ == "__main__":
@@ -136,3 +181,4 @@ if __name__ == "__main__":
         workflows, parts = prepare(f.read())
 
     print(f"Part One: {part_one(workflows, parts)}")
+    print(f"Part Two: {part_two(workflows)}")
