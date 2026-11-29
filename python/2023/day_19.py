@@ -34,8 +34,8 @@ class Part:
                 return self.m
             case "a":
                 return self.a
-            case "x":
-                return self.x
+            case "s":
+                return self.s
             case _:
                 raise RuntimeError(f"Received invalid key: {key!r}")
 
@@ -44,6 +44,9 @@ class Part:
 
     def __repr__(self) -> str:
         return self.__str__()
+
+    def value(self) -> int:
+        return self.x + self.m + self.a + self.s
 
 
 class Compare:
@@ -89,7 +92,7 @@ def workflow(data: str) -> Workflow:
     return result
 
 
-def prepare(data: str):
+def prepare(data: str) -> tuple[dict[str, Workflow], list[Part]]:
     workflows: dict[str, Workflow] = {}
     parts: list[Part] = []
     in_workflows: bool = True
@@ -101,12 +104,26 @@ def prepare(data: str):
             workflows[name(row)] = workflow(row)
         else:
             parts.append(Part(row))
-    print(workflows)
-    print(parts)
+    return workflows, parts
 
 
-def part_one(data: str) -> int:
-    return 0
+def process(part: Part, workflows: dict[str, Workflow], label: str = "in") -> bool:
+    if label == "A":
+        return True
+    if label == "R":
+        return False
+    wf = workflows[label]
+    for c, l in wf:
+        if c(part):
+            return process(part, workflows, l)
+
+
+def part_one(workflows: dict[str, Workflow], parts: list[Part]) -> int:
+    result: int = 0
+    for part in parts:
+        if process(part, workflows):
+            result += part.value()
+    return result
 
 
 def part_two(data: str) -> int:
@@ -114,9 +131,8 @@ def part_two(data: str) -> int:
 
 
 if __name__ == "__main__":
-    path = Path(__file__).parent.parent.parent / "data/2023/input_19_mock.txt"
+    path = Path(__file__).parent.parent.parent / "data/2023/input_19.txt"
     with open(path, "r") as f:
-        data = prepare(f.read())
+        workflows, parts = prepare(f.read())
 
-    print(f"Part One: {part_one(data)}")
-    print(f"Part Two: {part_two(data)}")
+    print(f"Part One: {part_one(workflows, parts)}")
