@@ -9,7 +9,8 @@ def part_one(data: list[int]) -> int:
 
 
 def part_two(data: list[int]) -> int:
-    return 0
+    c = Counter(data)
+    return prod(value for value, _ in c.most_common()[:-4:-1])
 
 
 if __name__ == "__main__":
