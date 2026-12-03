@@ -1,3 +1,4 @@
+from collections import Counter
 from pathlib import Path
 
 PATTERN: str = "roygbv"
@@ -28,8 +29,16 @@ def part_one(data: str) -> int:
     return result
 
 
-def part_two(_: str) -> int:
-    return 0
+def part_two(data: str) -> int:
+    dist = distances()
+    c = Counter(data)
+    result = 0
+    start = "r"
+    for end in "rvbgyo":
+        if c[end] > 0:
+            result += dist[(start, end)] + (c[end] - 1) * len(PATTERN)
+            start = end
+    return result
 
 
 if __name__ == "__main__":
