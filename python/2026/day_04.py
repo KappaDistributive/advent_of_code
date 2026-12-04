@@ -12,34 +12,42 @@ def legal(barcode: str, instructions: str) -> bool:
     return True
 
 
+def build(barcode: str, length: int) -> str | None:
+    """
+    Returns an instruction of length `length` that generates `barcode`.
+    If no such instruction exists, returns `None`.
+    """
+    slots: list[str | None] = [None] * length
+    for idx, color in enumerate(barcode):
+        if color == "?":
+            continue
+        slot = slots[idx % length]
+        if slot is None:
+            slots[idx % length] = color
+        elif slot != color:
+            return None
+    return "".join(slot or COLORS[0] for slot in slots)
+
+
 def solve(barcode: str) -> str:
-    return ""
+    for length in range(1, len(barcode) + 1):
+        instruction = build(barcode, length)
+        if instruction is not None:
+            assert legal(barcode, instruction)
+            return instruction
+    raise ValueError(f"no instruction fits {barcode}")
 
 
 def part_one(data: list[str]) -> int:
     result: int = 0
     for barcode in data:
-        print(f"Working on barcode: {barcode}")
-        candidates: set[str] = set(COLORS)
-        searching: bool = True
-        while searching:
-            for instruction in candidates:
-                if legal(barcode, instruction):
-                    print(f"{barcode} -> {instruction} ({len(instruction)})")
-                    searching = False
-                    result += len(instruction)
-                    break
-            if searching:
-                new_candidates: set[str] = set()
-                for instruction in candidates:
-                    for color in COLORS:
-                        new_candidates.add(instruction + color)
-                candidates = new_candidates
+        result += len(solve(barcode))
     return result
 
 
 def part_two(data: list[str]) -> int:
-    return 2
+    barcode = "".join(data)
+    return len(solve(barcode))
 
 
 if __name__ == "__main__":
