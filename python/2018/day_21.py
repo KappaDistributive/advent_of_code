@@ -1,5 +1,6 @@
 from pathlib import Path
-from device import Instruction, OPCODES, Registers
+
+from device import OPCODES, Instruction, Registers
 
 
 def parse(data: list[str]) -> tuple[int, list[Instruction]]:
@@ -52,8 +53,36 @@ def part_one(data: list[str]) -> int:
     return registers[3]
 
 
+def part_two(data: list[str]) -> int:
+    _, program = parse(data)
+    # Decompiled, instructions 6-27 form a hash loop: register 1 is seeded from
+    # the previous register 3, then consumed one byte at a time (instructions
+    # 17-25 are just a slow `r1 //= 256`). Every time register 1 drops below
+    # 256, register 3 is compared to register 0 at instruction 28. The sequence
+    # of compared values eventually cycles; the last new value before the
+    # cycle is the one that makes the program run the longest while halting.
+    seed = program[7][1]
+    multiplier = program[11][2]
+    seen: set[int] = set()
+    last = 0
+    r3 = 0
+    while True:
+        r1 = r3 | 0x10000
+        r3 = seed
+        while True:
+            r3 = (((r3 + (r1 & 0xFF)) & 0xFFFFFF) * multiplier) & 0xFFFFFF
+            if r1 < 256:
+                break
+            r1 //= 256
+        if r3 in seen:
+            return last
+        seen.add(r3)
+        last = r3
+
+
 if __name__ == "__main__":
     path = Path(__file__).parent.parent.parent / "data/2018/input_21.txt"
     with open(path, "r") as f:
-        data = [line.strip() for line in f.readlines()]
+        data = f.read().splitlines()
     print(f"Part one: {part_one(data)}")
+    print(f"Part two: {part_two(data)}")
