@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 import argparse
 import os
+from datetime import datetime
 from pathlib import Path
 
 import requests
@@ -13,10 +14,22 @@ if __name__ == "__main__":
     data_root = os.environ.get("AOC_DATA_PATH", None)
     assert data_root, "Environment variable `AOC_DATA_PATH` has not been set."
 
+    dt = datetime.now()
     parser = argparse.ArgumentParser()
-    parser.add_argument("-y", "--year", nargs="?", type=int, required=True, help="Year")
-    parser.add_argument("-d", "--day", nargs="?", type=int, required=True, help="Day")
+    parser.add_argument(
+        "-y",
+        "--year",
+        nargs="?",
+        type=int,
+        required=False,
+        help="Year",
+        default=dt.year,
+    )
+    parser.add_argument(
+        "-d", "--day", nargs="?", type=int, required=False, help="Day", default=dt.day
+    )
     args = parser.parse_args()
+    print(f"Args: {vars(args)}")
 
     data_path = Path(data_root) / str(args.year) / f"input_{args.day:02}.txt"
     data_path.parent.mkdir(parents=True, exist_ok=True)
