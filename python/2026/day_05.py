@@ -21,6 +21,13 @@ def apply(rule: str, x: int) -> int:
     return 10 * x + int(rule[1:-1])
 
 
+def apply_two(rule: str, x: int) -> int:
+    y = apply(rule, x)
+    if y >= 10_000:
+        return x
+    return y
+
+
 def part_one(rules: list[str]) -> int:
     rules.append("")
     reachable: set[int] = set()
@@ -32,8 +39,18 @@ def part_one(rules: list[str]) -> int:
     return sum(reachable)
 
 
-def part_two(_: list[int]) -> int:
-    return 0
+def part_two(rules: list[str]) -> int:
+    reachable: set[int] = {0}
+    new_reachable: set[int] = {0}
+    while new_reachable:
+        new_reachable = set()
+        for x in reachable:
+            for rule in rules:
+                y = apply_two(rule, x)
+                if y not in reachable:
+                    new_reachable.add(y)
+        reachable.update(new_reachable)
+    return sum(reachable)
 
 
 if __name__ == "__main__":
