@@ -1,3 +1,4 @@
+from math import isqrt
 from pathlib import Path
 
 
@@ -24,9 +25,23 @@ def part_one(seed: str, pw_start, pw_length: int) -> str:
     return buffer[pw_start - 1 : pw_start + pw_length - 1]
 
 
-def part_two(seed: str, pw_start, pw_length: int) -> int:
-    print(seed, pw_start, pw_length)
-    return 0
+def char_at(seed: str, pos: int) -> str:
+    """
+    Incrementally trace back where `pos` came from until it sits within the seed.
+    """
+    n = len(seed)
+    while pos >= n:
+        s = (isqrt(8 * (pos - n) + 1) - 1) // 2 + 1
+        start = n + s * (s - 1) // 2
+        pos = (s - 1) + (s - 1 - (pos - start))
+    return seed[pos]
+
+
+def part_two(seed: str, pw_start, pw_length: int) -> str:
+    pw_start += 100000000000000
+    return "".join(
+        char_at(seed, p) for p in range(pw_start - 1, pw_start + pw_length - 1)
+    )
 
 
 if __name__ == "__main__":
