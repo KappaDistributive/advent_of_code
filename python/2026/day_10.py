@@ -1,9 +1,11 @@
 from collections import deque
 from dataclasses import dataclass
+from heapq import heappop, heappush
+from math import prod
 from pathlib import Path
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, order=True)
 class Point:
     x: int
     y: int
@@ -41,21 +43,39 @@ class Area:
                 if symbol == "@":
                     self.robots.append(Point(x, y))
 
-    def bfs(self, robot: int) -> int:
-        """Fewest steps for a single robot to reach safety."""
-        start = self.robots[robot]
-        seen = {start}
-        queue = deque([(start, 0)])
+    def is_free(self, pos: Point) -> bool:
+        return self.area[pos.y][pos.x] != "#"
+
+    def is_safe(self, pos: Point) -> bool:
+        return self.area[pos.y][pos.x] == "S"
+
+    def step(self, pos: Point, direction: str) -> Point:
+        """Move `pos` one tile in `direction`, staying put if blocked."""
+        new_pos = pos + get_offset(direction)
+        return new_pos if self.is_free(new_pos) else pos
+
+    def shelter_distances(self) -> dict[Point, int]:
+        """Fewest steps from every reachable tile to the nearest shelter.
+
+        Runs a single multi-source BFS outwards from all shelters; moves are
+        symmetric, so this equals the distance from each tile to safety.
+        """
+        shelters = [
+            Point(x, y)
+            for y in range(self.height)
+            for x in range(self.width)
+            if self.is_safe(Point(x, y))
+        ]
+        distances = {pos: 0 for pos in shelters}
+        queue = deque(shelters)
         while queue:
-            pos, steps = queue.popleft()
-            if self.area[pos.y][pos.x] == "S":
-                return steps
+            pos = queue.popleft()
             for direction in "udlr":
-                new_pos = pos + get_offset(direction)
-                if new_pos not in seen and self.area[new_pos.y][new_pos.x] != "#":
-                    seen.add(new_pos)
-                    queue.append((new_pos, steps + 1))
-        raise ValueError(f"Robot {robot} cannot reach safety.")
+                new_pos = self.step(pos, direction)
+                if new_pos not in distances:
+                    distances[new_pos] = distances[pos] + 1
+                    queue.append(new_pos)
+        return distances
 
     def min_steps(self) -> int:
         """Fewest steps to make all robots safe, moving one robot at a time.
@@ -63,7 +83,39 @@ class Area:
         Every robot is walled off in its own maze, so they never interact and
         the shortest paths can simply be added up.
         """
-        return sum(self.bfs(robot) for robot in range(len(self.robots)))
+        distances = self.shelter_distances()
+        return sum(distances[robot] for robot in self.robots)
+
+    def min_broadcast_steps(self) -> int:
+        """Fewest broadcast instructions until every robot sits in a shelter.
+
+        A* over the joint robot positions. Each instruction moves every robot
+        at most one tile, so the largest remaining single-robot distance is an
+        admissible heuristic.
+        """
+        distances = self.shelter_distances()
+
+        def heuristic(positions: tuple[Point, ...]) -> int:
+            return max(distances[pos] for pos in positions)
+
+        start = tuple(self.robots)
+        best = {start: 0}
+        queue = [(heuristic(start), 0, start)]
+        while queue:
+            _, steps, positions = heappop(queue)
+            if steps > best[positions]:
+                continue
+            if all(self.is_safe(pos) for pos in positions):
+                return steps
+            for direction in "udlr":
+                new_positions = tuple(self.step(pos, direction) for pos in positions)
+                if steps + 1 < best.get(new_positions, steps + 2):
+                    best[new_positions] = steps + 1
+                    heappush(
+                        queue,
+                        (steps + 1 + heuristic(new_positions), steps + 1, new_positions),
+                    )
+        raise ValueError("Robots cannot all reach safety simultaneously.")
 
     def at(self, pos: Point) -> str:
         if pos in self.robots:
@@ -106,8 +158,8 @@ def part_one(data: str) -> int:
     return result
 
 
-def part_two(_: str) -> int:
-    return 0
+def part_two(data: str) -> int:
+    return prod(area.min_broadcast_steps() for area in parse(data))
 
 
 if __name__ == "__main__":
