@@ -1,3 +1,4 @@
+from math import inf
 from pathlib import Path
 
 
@@ -83,8 +84,61 @@ def part_one(data: list[str]) -> int:
     return value
 
 
-def part_two(_: list[str]) -> int:
-    return 0
+Interval = tuple[float, float]  # inclusive bounds; ±inf for unbounded ends
+
+
+def merge(intervals: list[Interval]) -> list[Interval]:
+    result: list[Interval] = []
+    for lo, hi in sorted(intervals):
+        if result and lo <= result[-1][1] + 1:
+            result[-1] = (result[-1][0], max(result[-1][1], hi))
+        else:
+            result.append((lo, hi))
+    return result
+
+
+def preimage(instruction: Instruction, intervals: list[Interval]) -> list[Interval]:
+    conditional = instruction.conditional
+    applies: Interval
+    skips: list[Interval]
+    if conditional.trivial:
+        applies, skips = (-inf, inf), []
+    elif conditional.greater:
+        applies, skips = (conditional.comparator + 1, inf), [
+            (-inf, conditional.comparator)
+        ]
+    else:
+        applies, skips = (-inf, conditional.comparator - 1), [
+            (conditional.comparator, inf)
+        ]
+
+    result: list[Interval] = []
+    for a, b in intervals:
+        # Values for which the condition fails are passed through unchanged.
+        for lo, hi in skips:
+            if max(a, lo) <= min(b, hi):
+                result.append((max(a, lo), min(b, hi)))
+        # Values for which the condition holds are transformed: invert the map.
+        if instruction.invert:
+            src = (instruction.delta - b, instruction.delta - a)
+        else:
+            src = (a - instruction.delta, b - instruction.delta)
+        lo, hi = max(src[0], applies[0]), min(src[1], applies[1])
+        if lo <= hi:
+            result.append((lo, hi))
+    return merge(result)
+
+
+def acceptable_inputs(instructions: list[Instruction], target: int) -> list[Interval]:
+    intervals: list[Interval] = [(target, target)]
+    for instruction in reversed(instructions):
+        intervals = preimage(instruction, intervals)
+    return intervals
+
+
+def part_two(data: list[str]) -> int:
+    instructions = parse(data)
+    return int(sum(hi - lo + 1 for lo, hi in acceptable_inputs(instructions, 2026)))
 
 
 if __name__ == "__main__":
