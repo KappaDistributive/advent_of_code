@@ -11,6 +11,7 @@ cpp/.cache/
 cpp/debug/
 cpp/release/
 python/**/__pycache__/
+python/uv.lock
 .ccls
 .ccls-cache
 .mypy_cache  
